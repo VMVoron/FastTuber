@@ -39,8 +39,8 @@ TARGET_PART_SIZE = 1_650_000_000
 
 # На диске 10 ГБ нельзя безопасно обрабатывать исходники произвольного размера.
 # Во время склейки/нарезки временно могут существовать почти две копии файла.
-MAX_SOURCE_SIZE = 4_200_000_000
-MIN_FREE_DISK_SPACE = 1_000_000_000
+MAX_SOURCE_SIZE = 4_250_000_000
+MIN_FREE_DISK_SPACE = 300_000_000
 
 # Всего до 10 задач: проверяются, стоят в очереди или выполняются.
 MAX_USERS = 100
@@ -325,7 +325,7 @@ def fallback_download_size(
             bitrate = 50_000_000
 
     return int(duration * bitrate / 8)
-
+free_space = shutil.disk_usage(WORK_ROOT).free
 
 def probe_selection(url: str, action: str) -> SelectionEstimate:
     """
@@ -333,6 +333,8 @@ def probe_selection(url: str, action: str) -> SelectionEstimate:
     """
     options = base_ydl_options()
     options["format"] = build_format_selector(action)
+    WORK_ROOT = Path(os.getenv("WORK_DIR", tempfile.gettempdir()))	
+    free_space = shutil.disk_usage(WORK_ROOT).free	
 
     with yt_dlp.YoutubeDL(options) as ydl:
         info = ydl.extract_info(url, download=False)
@@ -348,6 +350,7 @@ def probe_selection(url: str, action: str) -> SelectionEstimate:
         estimate_format_size(media_format, duration)
         for media_format in selected_formats
     ]
+
 
     if sizes and all(size is not None for size in sizes):
         download_size = sum(sizes)
@@ -367,7 +370,7 @@ def probe_selection(url: str, action: str) -> SelectionEstimate:
 
     if (
         download_size is not None
-        and download_size > MAX_SOURCE_SIZE
+        and download_size > free_space * 0.5
     ) or (
         output_size is not None
         and output_size > MAX_SOURCE_SIZE
